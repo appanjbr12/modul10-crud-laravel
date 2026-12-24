@@ -2,15 +2,129 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Controller;
 use App\Models\CategoryProduct;
+use App\Models\Product;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class CategoryController extends Controller
 {
-    public function index()
+    public function index(): JsonResponse
     {
-        $kategori = CategoryProduct::paginate(5);
+        $categories = CategoryProduct::orderBy('id_category', 'asc')->get();
 
-        return view('pages.category.show', compact('kategori'));
+        return response()->json([
+            'success'    => true,
+            'message'    => 'Daftar kategori produk berhasil diambil',
+            'total_data' => $categories->count(),
+            'data'       => $categories,
+        ], 200);
+    }
+
+    public function store(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'category_name' => 'required|min:3|max:50',
+            'description'   => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi kategori produk gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $category = CategoryProduct::create($validator->validated());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kategori produk berhasil ditambahkan',
+            'data'    => $category,
+        ], 201);
+    }
+
+    public function show($id): JsonResponse
+    {
+        $category = CategoryProduct::find($id);
+
+        if (!$category) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data kategori dengan ID ' . $id . ' tidak ditemukan',
+                'data'    => null,
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Detail kategori produk berhasil diambil',
+            'data'    => $category,
+        ], 200);
+    }
+
+    public function update(Request $request, $id): JsonResponse
+    {
+        $category = CategoryProduct::find($id);
+
+        if (!$category) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data kategori dengan ID ' . $id . ' tidak ditemukan',
+                'data'    => null,
+            ], 404);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'category_name' => 'sometimes|required|min:3|max:50',
+            'description'   => 'sometimes|required|string',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validasi perubahan kategori gagal',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $category->update($validator->validated());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kategori produk berhasil diperbarui',
+            'data'    => $category,
+        ], 200);
+    }
+
+    public function destroy($id): JsonResponse
+    {
+        $category = CategoryProduct::find($id);
+
+        if (!$category) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Data kategori dengan ID ' . $id . ' tidak ditemukan',
+                'data'    => null,
+            ], 404);
+        }
+
+        if (Product::where('id_category', $id)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kategori "' . $category->category_name . '" tidak dapat dihapus karena masih digunakan oleh produk',
+            ], 422);
+        }
+
+        $namaKategori = $category->category_name;
+        $category->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kategori "' . $namaKategori . '" berhasil dihapus',
+        ], 200);
     }
 }
